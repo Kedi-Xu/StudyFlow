@@ -1,0 +1,42 @@
+# StudyFlow 开发日志
+
+记录该项目开发过程，主要教程来自知识星球课程
+
+## Day 1 — 搭建项目
+
+### 完成内容
+- 配置 Java 和 Maven 开发环境
+- 创建 JavaFX 项目
+- 成功运行第一个 JavaFX 窗口
+- 配置项目基础结构
+
+## Day 2 — 数据库初始化
+
+### 完成内容
+- 集成 SQLite JDBC
+- 创建数据库连接管理类
+- 完成数据库初始化
+- 搭建基础桌面界面
+
+## Day 3 — 数据模型与数据访问
+
+### 完成内容
+- 创建 Subject 和 Task 数据模型
+- 使用 Enum 管理任务优先级和完成状态
+- 实现 SubjectRepository
+- 实现 TaskRepository
+- 完成 Task 基础增删改查操作
+- 添加 JUnit 5 测试并通过测试
+
+
+## Day 4 — 整理业务逻辑
+把数据库操作和业务逻辑进一步分开，完善了 Service 层。
+
+完成的内容：
+
+- 完成 SubjectService 和 TaskService
+- 添加科目和学习任务的基本输入验证
+- 使用 JUnit 5 编写单元测试
+- 使用 Mockito 模拟 Repository，测试业务逻辑
+- 完成 Service 层的基本测试
+
