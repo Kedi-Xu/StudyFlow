@@ -31,7 +31,6 @@
 
 ## Day 4 — 整理业务逻辑
 把数据库操作和业务逻辑进一步分开，完善了 Service 层。
-
 完成的内容：
 
 - 完成 SubjectService 和 TaskService
@@ -40,3 +39,11 @@
 - 使用 Mockito 模拟 Repository，测试业务逻辑
 - 完成 Service 层的基本测试
 
+## Day 5 — My Tasks 页面
+
+- 新建 TaskController
+- 将 TaskService 和 SubjectService 连接到界面
+- 实现学习任务列表
+- 实现任务的添加、编辑和删除
+- 增加任务优先级和完成状态选择
+- 实现任务数据的读取和保存

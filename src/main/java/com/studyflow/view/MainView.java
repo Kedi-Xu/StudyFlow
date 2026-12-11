@@ -9,6 +9,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.Priority;
+import com.studyflow.controller.TaskController;
+import javafx.scene.Node;
 
 public class MainView {
 
@@ -27,10 +29,11 @@ public class MainView {
 
         root.setLeft(createSidebar());
 
-        showPage("Dashboard",
+        showPage(
+                "Dashboard",
                 "Welcome to your personal study workspace.",
-                true);
-
+                createDashboardContent()
+        );
         setActiveButton(dashboardButton);
 
         return root;
@@ -106,44 +109,67 @@ public class MainView {
     }
 
     // Switch page
+// Switch page
     private void navigate(
             String title,
             String subtitle,
             Button selectedButton) {
 
+        Node pageContent = null;
+
+
+        if (selectedButton == dashboardButton) {
+
+            pageContent = createDashboardContent();
+
+        } else if (selectedButton == tasksButton) {
+
+            pageContent = taskController.createView();
+        }
+
+
         showPage(
                 title,
                 subtitle,
-                selectedButton == dashboardButton
+                pageContent
         );
+
         setActiveButton(selectedButton);
     }
 
-    // Display page content
 
+    // Display page content
     private void showPage(
             String title,
             String subtitle,
-            boolean showDashboard) {
+            Node pageContent) {
 
         VBox content = new VBox(20);
+
         content.getStyleClass().add("content-area");
 
+
         Label pageTitle = new Label(title);
+
         pageTitle.getStyleClass().add("page-title");
 
+
         Label pageSubtitle = new Label(subtitle);
+
         pageSubtitle.getStyleClass().add("page-subtitle");
+
 
         content.getChildren().addAll(
                 pageTitle,
                 pageSubtitle
         );
 
-        // Show statistics only on Dashboard
-        if (showDashboard) {
-            content.getChildren().add(createDashboardContent());
+
+        if (pageContent != null) {
+
+            content.getChildren().add(pageContent);
         }
+
 
         root.setCenter(content);
     }
@@ -252,6 +278,12 @@ public class MainView {
         card.setMaxWidth(Double.MAX_VALUE);
 
         return card;
+    }
+
+    private final TaskController taskController;
+
+    public MainView(TaskController taskController) {
+        this.taskController = taskController;
     }
 
 }
