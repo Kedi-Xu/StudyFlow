@@ -9,6 +9,7 @@ import com.studyflow.service.SubjectService;
 import com.studyflow.service.TaskService;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
+
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
@@ -23,17 +24,22 @@ import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+
 public class TaskController {
 
     private final TaskService taskService;
+
     private final SubjectService subjectService;
 
     private TableView<Task> taskTable;
+
     private ObservableList<Task> taskItems;
 
     private final Map<Integer, String> subjectNames =
@@ -47,11 +53,12 @@ public class TaskController {
             SubjectService subjectService) {
 
         this.taskService = taskService;
+
         this.subjectService = subjectService;
     }
 
 
-    // Create the My Tasks page
+    // Create My Tasks page
     public VBox createView() {
 
         VBox page = new VBox(16);
@@ -65,28 +72,55 @@ public class TaskController {
         configureTable();
 
 
-        // Create toolbar buttons
+        // Toolbar
         HBox toolbar = new HBox(10);
 
         toolbar.getStyleClass().add("task-toolbar");
 
 
         Button addButton = new Button("Add Task");
+
         addButton.getStyleClass().add("primary-button");
 
 
         Button editButton = new Button("Edit");
+
         editButton.getStyleClass().add("secondary-button");
 
 
         Button deleteButton = new Button("Delete");
+
         deleteButton.getStyleClass().add("secondary-button");
 
 
         Button statusButton = new Button("Change Status");
+
         statusButton.getStyleClass().add("secondary-button");
 
 
+        // Disable buttons until a task is selected
+        editButton.setDisable(true);
+
+        deleteButton.setDisable(true);
+
+        statusButton.setDisable(true);
+
+
+        taskTable.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((observable, oldValue, newValue) -> {
+
+                    boolean noSelection = newValue == null;
+
+                    editButton.setDisable(noSelection);
+
+                    deleteButton.setDisable(noSelection);
+
+                    statusButton.setDisable(noSelection);
+                });
+
+
+        // Button actions
         addButton.setOnAction(e ->
                 showTaskDialog(null)
         );
@@ -123,10 +157,8 @@ public class TaskController {
                 messageLabel
         );
 
+
         VBox.setVgrow(taskTable, Priority.ALWAYS);
-
-        taskTable.setPrefHeight(450);
-
 
         refreshTasks();
 
@@ -164,7 +196,7 @@ public class TaskController {
             Integer subjectId =
                     data.getValue().getSubjectId();
 
-            String subjectName =
+            String name =
                     subjectId == null
                             ? "No Subject"
                             : subjectNames.getOrDefault(
@@ -172,7 +204,7 @@ public class TaskController {
                             "Unknown"
                     );
 
-            return new ReadOnlyStringWrapper(subjectName);
+            return new ReadOnlyStringWrapper(name);
         });
 
 
@@ -180,39 +212,45 @@ public class TaskController {
         TableColumn<Task, String> dateColumn =
                 new TableColumn<>("Date");
 
-        dateColumn.setCellValueFactory(data ->
-                new ReadOnlyStringWrapper(
-                        data.getValue()
-                                .getTaskDate()
-                                .toString()
-                )
-        );
+        dateColumn.setCellValueFactory(data -> {
+
+            LocalDate date =
+                    data.getValue().getTaskDate();
+
+            return new ReadOnlyStringWrapper(
+                    date == null ? "-" : date.toString()
+            );
+        });
 
 
         // Priority
         TableColumn<Task, String> priorityColumn =
                 new TableColumn<>("Priority");
 
-        priorityColumn.setCellValueFactory(data ->
-                new ReadOnlyStringWrapper(
-                        data.getValue()
-                                .getPriority()
-                                .name()
-                )
-        );
+        priorityColumn.setCellValueFactory(data -> {
+
+            TaskPriority priority =
+                    data.getValue().getPriority();
+
+            return new ReadOnlyStringWrapper(
+                    priority == null ? "-" : priority.name()
+            );
+        });
 
 
         // Status
         TableColumn<Task, String> statusColumn =
                 new TableColumn<>("Status");
 
-        statusColumn.setCellValueFactory(data ->
-                new ReadOnlyStringWrapper(
-                        data.getValue()
-                                .getStatus()
-                                .name()
-                )
-        );
+        statusColumn.setCellValueFactory(data -> {
+
+            TaskStatus status =
+                    data.getValue().getStatus();
+
+            return new ReadOnlyStringWrapper(
+                    status == null ? "-" : status.name()
+            );
+        });
 
 
         taskTable.getColumns().addAll(
@@ -231,7 +269,7 @@ public class TaskController {
 
 
     // Load tasks from database
-    private void refreshTasks() {
+    private boolean refreshTasks() {
 
         try {
 
@@ -258,12 +296,13 @@ public class TaskController {
                     "Total tasks: " + tasks.size()
             );
 
+            return true;
+
         } catch (SQLException e) {
 
-            showError(
-                    "Database Error",
-                    e.getMessage()
-            );
+            showDatabaseError("load tasks", e);
+
+            return false;
         }
     }
 
@@ -279,18 +318,15 @@ public class TaskController {
 
         } catch (SQLException e) {
 
-            showError(
-                    "Database Error",
-                    e.getMessage()
-            );
+            showDatabaseError("load subjects", e);
 
             return;
         }
 
 
-        Dialog<ButtonType> dialog = new Dialog<>();
-
         boolean editing = existingTask != null;
+
+        Dialog<ButtonType> dialog = new Dialog<>();
 
         dialog.setTitle(
                 editing ? "Edit Task" : "Add Task"
@@ -309,6 +345,7 @@ public class TaskController {
                         ButtonBar.ButtonData.OK_DONE
                 );
 
+
         dialog.getDialogPane()
                 .getButtonTypes()
                 .addAll(
@@ -323,7 +360,7 @@ public class TaskController {
         titleField.setPromptText("Enter task title");
 
 
-        // Subject selection
+        // Subject
         ComboBox<Subject> subjectBox =
                 new ComboBox<>(
                         FXCollections.observableArrayList(subjects)
@@ -351,11 +388,11 @@ public class TaskController {
         );
 
 
-        // Date selection
+        // Date
         DatePicker datePicker = new DatePicker();
 
 
-        // Priority selection
+        // Priority
         ComboBox<TaskPriority> priorityBox =
                 new ComboBox<>(
                         FXCollections.observableArrayList(
@@ -364,7 +401,7 @@ public class TaskController {
                 );
 
 
-        // Status selection
+        // Status
         ComboBox<TaskStatus> statusBox =
                 new ComboBox<>(
                         FXCollections.observableArrayList(
@@ -392,16 +429,18 @@ public class TaskController {
                     existingTask.getStatus()
             );
 
-            Integer existingSubjectId =
+
+            Integer subjectId =
                     existingTask.getSubjectId();
 
-            if (existingSubjectId != null) {
+            if (subjectId != null) {
 
                 for (Subject subject : subjects) {
 
-                    if (subject.getId() == existingSubjectId) {
+                    if (subject.getId() == subjectId) {
 
                         subjectBox.setValue(subject);
+
                         break;
                     }
                 }
@@ -409,42 +448,53 @@ public class TaskController {
 
         } else {
 
-            datePicker.setValue(
-                    java.time.LocalDate.now()
-            );
+            datePicker.setValue(LocalDate.now());
 
-            priorityBox.setValue(
-                    TaskPriority.MEDIUM
-            );
+            priorityBox.setValue(TaskPriority.MEDIUM);
 
-            statusBox.setValue(
-                    TaskStatus.PENDING
-            );
+            statusBox.setValue(TaskStatus.PENDING);
         }
 
 
-        // Create form layout
+        // Validation message
+        Label validationLabel = new Label();
+
+        validationLabel.getStyleClass().add(
+                "validation-message"
+        );
+
+
+        // Form layout
         GridPane grid = new GridPane();
 
         grid.setHgap(12);
+
         grid.setVgap(12);
+
         grid.setPadding(new Insets(15));
 
 
         grid.add(new Label("Task Name:"), 0, 0);
+
         grid.add(titleField, 1, 0);
 
         grid.add(new Label("Subject:"), 0, 1);
+
         grid.add(subjectBox, 1, 1);
 
         grid.add(new Label("Date:"), 0, 2);
+
         grid.add(datePicker, 1, 2);
 
         grid.add(new Label("Priority:"), 0, 3);
+
         grid.add(priorityBox, 1, 3);
 
         grid.add(new Label("Status:"), 0, 4);
+
         grid.add(statusBox, 1, 4);
+
+        grid.add(validationLabel, 0, 5, 2, 1);
 
 
         GridPane.setHgrow(
@@ -458,7 +508,73 @@ public class TaskController {
         dialog.getDialogPane().setPrefWidth(420);
 
 
+        // Get Save button
+        Button saveButton = (Button) dialog.getDialogPane()
+                .lookupButton(saveButtonType);
+
+
+        // Validate form
+        Runnable validateForm = () -> {
+
+            String error = null;
+
+            String title = titleField.getText();
+
+            if (title == null || title.isBlank()) {
+
+                error = "Task name cannot be empty.";
+
+            } else if (datePicker.getValue() == null) {
+
+                error = "Please select a date.";
+
+            } else if (priorityBox.getValue() == null) {
+
+                error = "Please select a priority.";
+
+            } else if (statusBox.getValue() == null) {
+
+                error = "Please select a status.";
+            }
+
+
+            boolean valid = error == null;
+
+            validationLabel.setText(
+                    valid ? " " : error
+            );
+
+            saveButton.setDisable(!valid);
+        };
+
+
+        // Listen for input changes
+        titleField.textProperty().addListener(
+                (observable, oldValue, newValue) ->
+                        validateForm.run()
+        );
+
+        datePicker.valueProperty().addListener(
+                (observable, oldValue, newValue) ->
+                        validateForm.run()
+        );
+
+        priorityBox.valueProperty().addListener(
+                (observable, oldValue, newValue) ->
+                        validateForm.run()
+        );
+
+        statusBox.valueProperty().addListener(
+                (observable, oldValue, newValue) ->
+                        validateForm.run()
+        );
+
+
+        validateForm.run();
+
+
         dialog.setResultConverter(button -> button);
+
 
         Optional<ButtonType> result =
                 dialog.showAndWait();
@@ -472,7 +588,7 @@ public class TaskController {
 
 
         // Get form values
-        String title = titleField.getText();
+        String title = titleField.getText().trim();
 
         Subject selectedSubject =
                 subjectBox.getValue();
@@ -518,6 +634,7 @@ public class TaskController {
                         statusBox.getValue()
                 );
 
+
                 boolean updated =
                         taskService.updateTask(existingTask);
 
@@ -525,7 +642,7 @@ public class TaskController {
 
                     showError(
                             "Update Failed",
-                            "The selected task could not be updated."
+                            "The task could not be updated."
                     );
 
                     refreshTasks();
@@ -535,13 +652,14 @@ public class TaskController {
             }
 
 
-            refreshTasks();
+            if (refreshTasks()) {
 
-            messageLabel.setText(
-                    editing
-                            ? "Task updated successfully."
-                            : "Task added successfully."
-            );
+                messageLabel.setText(
+                        editing
+                                ? "Task updated successfully."
+                                : "Task added successfully."
+                );
+            }
 
 
         } catch (IllegalArgumentException e) {
@@ -555,10 +673,7 @@ public class TaskController {
 
         } catch (SQLException e) {
 
-            showError(
-                    "Database Error",
-                    e.getMessage()
-            );
+            showDatabaseError("save task", e);
 
             refreshTasks();
         }
@@ -595,11 +710,6 @@ public class TaskController {
 
         if (selected == null) {
 
-            showError(
-                    "No Selection",
-                    "Please select a task first."
-            );
-
             return;
         }
 
@@ -634,11 +744,12 @@ public class TaskController {
 
                 if (deleted) {
 
-                    refreshTasks();
+                    if (refreshTasks()) {
 
-                    messageLabel.setText(
-                            "Task deleted successfully."
-                    );
+                        messageLabel.setText(
+                                "Task deleted successfully."
+                        );
+                    }
 
                 } else {
 
@@ -646,14 +757,13 @@ public class TaskController {
                             "Delete Failed",
                             "The task could not be found."
                     );
+
+                    refreshTasks();
                 }
 
             } catch (SQLException e) {
 
-                showError(
-                        "Database Error",
-                        e.getMessage()
-                );
+                showDatabaseError("delete task", e);
             }
         }
     }
@@ -668,11 +778,6 @@ public class TaskController {
 
         if (selected == null) {
 
-            showError(
-                    "No Selection",
-                    "Please select a task first."
-            );
-
             return;
         }
 
@@ -681,6 +786,7 @@ public class TaskController {
                 selected.getStatus() == TaskStatus.COMPLETED
                         ? TaskStatus.PENDING
                         : TaskStatus.COMPLETED;
+
 
         selected.setStatus(newStatus);
 
@@ -692,35 +798,48 @@ public class TaskController {
 
             if (updated) {
 
-                refreshTasks();
+                if (refreshTasks()) {
 
-                messageLabel.setText(
-                        "Task status updated."
-                );
+                    messageLabel.setText(
+                            "Task status updated."
+                    );
+                }
 
             } else {
-
-                refreshTasks();
 
                 showError(
                         "Update Failed",
                         "The task could not be updated."
                 );
+
+                refreshTasks();
             }
 
         } catch (SQLException e) {
 
-            refreshTasks();
+            showDatabaseError("update task status", e);
 
-            showError(
-                    "Database Error",
-                    e.getMessage()
-            );
+            refreshTasks();
         }
     }
 
 
-    // Display error message
+    // Show database error
+    private void showDatabaseError(
+            String action,
+            SQLException exception) {
+
+        exception.printStackTrace();
+
+        showError(
+                "Database Error",
+                "Unable to " + action
+                        + ". Please check the database and try again."
+        );
+    }
+
+
+    // Show error dialog
     private void showError(
             String title,
             String message) {

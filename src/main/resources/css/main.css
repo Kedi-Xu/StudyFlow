@@ -176,3 +176,99 @@
     -fx-font-size: 12px;
     -fx-text-fill: #738096;
 }
+
+/* =========================
+   My Tasks Page
+   ========================= */
+
+.task-page {
+    -fx-padding: 10px 0 0 0;
+    -fx-spacing: 16px;
+}
+
+
+/* Toolbar */
+
+.task-toolbar {
+    -fx-alignment: center-left;
+}
+
+
+/* Primary Button */
+
+.primary-button {
+    -fx-background-color: #344663;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-padding: 10px 18px;
+    -fx-background-radius: 7px;
+    -fx-cursor: hand;
+}
+
+.primary-button:hover {
+    -fx-background-color: #425979;
+}
+
+
+/* Secondary Buttons */
+
+.secondary-button {
+    -fx-background-color: white;
+    -fx-text-fill: #344663;
+    -fx-border-color: #DCE3ED;
+    -fx-border-radius: 7px;
+    -fx-background-radius: 7px;
+    -fx-padding: 10px 16px;
+    -fx-cursor: hand;
+}
+
+.secondary-button:hover {
+    -fx-background-color: #EDF1F7;
+}
+
+
+/* Disabled Buttons */
+
+.secondary-button:disabled {
+    -fx-opacity: 0.45;
+}
+
+
+/* Task Table */
+
+.table-view {
+    -fx-background-color: white;
+    -fx-border-color: #E4E9F1;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #EDF1F7;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-size: 40px;
+}
+
+.table-view .table-cell {
+    -fx-padding: 12px;
+    -fx-font-size: 13px;
+}
+
+
+/* Task Message */
+
+.task-message {
+    -fx-font-size: 12px;
+    -fx-text-fill: #738096;
+}
+
+
+/* Validation Message */
+
+.validation-message {
+    -fx-font-size: 12px;
+    -fx-text-fill: #D9534F;
+}
