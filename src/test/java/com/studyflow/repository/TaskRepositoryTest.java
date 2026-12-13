@@ -1,9 +1,10 @@
-
 package com.studyflow.repository;
 
 import com.studyflow.database.DatabaseInitializer;
+import com.studyflow.model.Subject;
 import com.studyflow.model.Task;
 import com.studyflow.model.TaskPriority;
+import com.studyflow.model.TaskStatus;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,17 +18,25 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+
 class TaskRepositoryTest {
 
     @TempDir
     Path tempDir;
 
-    private TaskRepository repository;
+    private TaskRepository taskRepository;
+
+    private SubjectRepository subjectRepository;
+
+    private String originalDatabasePath;
+
 
     @BeforeEach
     void setUp() throws SQLException {
 
-        // Use a separate temporary database
+        originalDatabasePath =
+                System.getProperty("studyflow.database.path");
+
         Path testDatabase =
                 tempDir.resolve("studyflow-test.db");
 
@@ -36,36 +45,63 @@ class TaskRepositoryTest {
                 testDatabase.toString()
         );
 
-        // Create database tables
         DatabaseInitializer.initialize();
 
-        repository = new TaskRepository();
+        taskRepository = new TaskRepository();
+
+        subjectRepository = new SubjectRepository();
     }
+
 
     @AfterEach
     void tearDown() {
 
-        System.clearProperty("studyflow.database.path");
+        if (originalDatabasePath == null) {
+
+            System.clearProperty("studyflow.database.path");
+
+        } else {
+
+            System.setProperty(
+                    "studyflow.database.path",
+                    originalDatabasePath
+            );
+        }
     }
 
-    @Test
-    void testTaskCRUD() throws SQLException {
 
-        // 1. Create a task
-        Task task = new Task(
-                "Complete Java Assignment",
+    // Create a test task
+    private Task createTask(
+            String title,
+            LocalDate date) {
+
+        return new Task(
+                title,
                 null,
-                LocalDate.now(),
+                date,
                 TaskPriority.MEDIUM
         );
+    }
 
-        repository.create(task);
+
+    // Test 1: Create a task
+    @Test
+    void create_shouldSaveTaskAndGenerateId()
+            throws SQLException {
+
+        LocalDate date = LocalDate.of(2026, 12, 13);
+
+        Task task = createTask(
+                "Complete Java Assignment",
+                date
+        );
+
+        taskRepository.create(task);
 
         assertTrue(task.getId() > 0);
 
-        // 2. Find task by date
         List<Task> tasks =
-                repository.findByDate(LocalDate.now());
+                taskRepository.findByDate(date);
 
         assertEquals(1, tasks.size());
 
@@ -81,30 +117,213 @@ class TaskRepositoryTest {
                 savedTask.getPriority()
         );
 
-        // 3. Find all tasks
-        assertEquals(1, repository.findAll().size());
+        assertEquals(
+                TaskStatus.PENDING,
+                savedTask.getStatus()
+        );
 
-        // 4. Update task priority
-        savedTask.setPriority(TaskPriority.HIGH);
+        assertNull(savedTask.getSubjectId());
+    }
 
-        assertTrue(repository.update(savedTask));
+
+    // Test 2: Create a task with a subject
+    @Test
+    void create_shouldSaveSubjectReference()
+            throws SQLException {
+
+        Subject subject = new Subject(
+                "Java",
+                "#4F46E5"
+        );
+
+        subjectRepository.create(subject);
+
+        LocalDate date = LocalDate.of(2026, 12, 13);
+
+        Task task = new Task(
+                "Study Java",
+                subject.getId(),
+                date,
+                TaskPriority.HIGH
+        );
+
+        taskRepository.create(task);
+
+        Task savedTask =
+                taskRepository.findByDate(date).get(0);
+
+        assertEquals(
+                Integer.valueOf(subject.getId()),
+                savedTask.getSubjectId()
+        );
+    }
+
+
+    // Test 3: Find tasks by date
+    @Test
+    void findByDate_shouldReturnMatchingTasks()
+            throws SQLException {
+
+        LocalDate date1 =
+                LocalDate.of(2026, 12, 13);
+
+        LocalDate date2 =
+                LocalDate.of(2026, 12, 14);
+
+        taskRepository.create(
+                createTask("Java", date1)
+        );
+
+        taskRepository.create(
+                createTask("Python", date2)
+        );
+
+        List<Task> tasks =
+                taskRepository.findByDate(date1);
+
+        assertEquals(1, tasks.size());
+
+        assertEquals(
+                "Java",
+                tasks.get(0).getTitle()
+        );
+    }
+
+
+    // Test 4: Find all tasks
+    @Test
+    void findAll_shouldReturnAllTasks()
+            throws SQLException {
+
+        taskRepository.create(
+                createTask(
+                        "Study Java",
+                        LocalDate.of(2026, 12, 13)
+                )
+        );
+
+        taskRepository.create(
+                createTask(
+                        "Study Python",
+                        LocalDate.of(2026, 12, 14)
+                )
+        );
+
+        List<Task> tasks =
+                taskRepository.findAll();
+
+        assertEquals(2, tasks.size());
+    }
+
+
+    // Test 5: Update an existing task
+    @Test
+    void update_shouldSaveTaskChanges()
+            throws SQLException {
+
+        Task task = createTask(
+                "Original Task",
+                LocalDate.of(2026, 12, 13)
+        );
+
+        taskRepository.create(task);
+
+        task.setTitle("Updated Task");
+
+        task.setTaskDate(
+                LocalDate.of(2026, 12, 14)
+        );
+
+        task.setPriority(TaskPriority.HIGH);
+
+        task.setStatus(TaskStatus.COMPLETED);
+
+
+        assertTrue(taskRepository.update(task));
+
 
         Task updatedTask =
-                repository.findByDate(LocalDate.now()).get(0);
+                taskRepository.findAll().get(0);
+
+        assertEquals(
+                "Updated Task",
+                updatedTask.getTitle()
+        );
 
         assertEquals(
                 TaskPriority.HIGH,
                 updatedTask.getPriority()
         );
 
-        // 5. Delete task
-        assertTrue(repository.delete(updatedTask.getId()));
-
-        assertTrue(
-                repository.findByDate(LocalDate.now()).isEmpty()
+        assertEquals(
+                TaskStatus.COMPLETED,
+                updatedTask.getStatus()
         );
 
-        // 6. Verify deleting the same task again fails
-        assertFalse(repository.delete(updatedTask.getId()));
+        assertEquals(
+                LocalDate.of(2026, 12, 14),
+                updatedTask.getTaskDate()
+        );
+    }
+
+
+    // Test 6: Update a task that does not exist
+    @Test
+    void update_shouldReturnFalseWhenTaskDoesNotExist()
+            throws SQLException {
+
+        Task task = createTask(
+                "Missing Task",
+                LocalDate.of(2026, 12, 13)
+        );
+
+        task.setId(999);
+
+        assertFalse(taskRepository.update(task));
+    }
+
+
+    // Test 7: Delete an existing task
+    @Test
+    void delete_shouldRemoveTask()
+            throws SQLException {
+
+        Task task = createTask(
+                "Delete Me",
+                LocalDate.of(2026, 12, 13)
+        );
+
+        taskRepository.create(task);
+
+        int taskId = task.getId();
+
+        assertTrue(taskRepository.delete(taskId));
+
+        assertTrue(
+                taskRepository.findAll().isEmpty()
+        );
+    }
+
+
+    // Test 8: Delete a task that does not exist
+    @Test
+    void delete_shouldReturnFalseWhenTaskDoesNotExist()
+            throws SQLException {
+
+        assertFalse(
+                taskRepository.delete(999)
+        );
+    }
+
+
+    // Test 9: Find tasks when database is empty
+    @Test
+    void findAll_shouldReturnEmptyListWhenNoTasksExist()
+            throws SQLException {
+
+        List<Task> tasks =
+                taskRepository.findAll();
+
+        assertTrue(tasks.isEmpty());
     }
 }
