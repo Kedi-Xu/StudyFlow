@@ -272,3 +272,57 @@
     -fx-font-size: 12px;
     -fx-text-fill: #D9534F;
 }
+
+/* =========================
+   Study Timer
+   ========================= */
+
+.timer-page {
+    -fx-spacing: 22px;
+}
+
+
+/* Form */
+
+.timer-form {
+    -fx-background-color: white;
+    -fx-background-radius: 10px;
+    -fx-border-color: #E4E9F1;
+    -fx-border-radius: 10px;
+}
+
+
+/* Timer Card */
+
+.timer-card {
+    -fx-background-color: white;
+    -fx-background-radius: 12px;
+    -fx-border-color: #E4E9F1;
+    -fx-border-radius: 12px;
+}
+
+
+/* Timer Display */
+
+.timer-display {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 64px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1B263B;
+}
+
+
+/* Timer Status */
+
+.timer-status {
+    -fx-font-size: 15px;
+    -fx-text-fill: #738096;
+}
+
+
+/* Timer Buttons */
+
+.timer-card .button {
+    -fx-min-width: 90px;
+    -fx-padding: 11px 18px;
+}

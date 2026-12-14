@@ -1,5 +1,6 @@
-
 package com.studyflow.view;
+
+import com.studyflow.controller.TimerController;
 
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -125,8 +126,11 @@ public class MainView {
         } else if (selectedButton == tasksButton) {
 
             pageContent = taskController.createView();
-        }
 
+        } else if (selectedButton == timerButton) {
+
+            pageContent = timerController.createView();
+        }
 
         showPage(
                 title,
@@ -282,8 +286,15 @@ public class MainView {
 
     private final TaskController taskController;
 
-    public MainView(TaskController taskController) {
-        this.taskController = taskController;
-    }
+    private final TimerController timerController;
 
+
+    public MainView(
+            TaskController taskController,
+            TimerController timerController) {
+
+        this.taskController = taskController;
+
+        this.timerController = timerController;
+    }
 }

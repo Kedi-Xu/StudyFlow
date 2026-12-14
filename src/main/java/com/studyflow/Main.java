@@ -1,6 +1,8 @@
 package com.studyflow;
 
 import com.studyflow.controller.TaskController;
+import com.studyflow.controller.TimerController;
+
 import com.studyflow.database.DatabaseInitializer;
 
 import com.studyflow.repository.TaskRepository;
@@ -41,7 +43,7 @@ public class Main extends Application {
                 new SubjectService(subjectRepository);
 
 
-        // Create controller
+        // Create controllers
         TaskController taskController =
                 new TaskController(
                         taskService,
@@ -49,9 +51,19 @@ public class Main extends Application {
                 );
 
 
+        TimerController timerController =
+                new TimerController(
+                        subjectService,
+                        taskService
+                );
+
+
         // Create main view
         MainView mainView =
-                new MainView(taskController);
+                new MainView(
+                        taskController,
+                        timerController
+                );
 
 
         Scene scene = new Scene(
