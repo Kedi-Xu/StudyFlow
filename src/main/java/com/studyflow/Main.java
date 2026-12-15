@@ -7,9 +7,11 @@ import com.studyflow.database.DatabaseInitializer;
 
 import com.studyflow.repository.TaskRepository;
 import com.studyflow.repository.SubjectRepository;
+import com.studyflow.repository.StudySessionRepository;
 
 import com.studyflow.service.TaskService;
 import com.studyflow.service.SubjectService;
+import com.studyflow.service.StudySessionService;
 
 import com.studyflow.view.MainView;
 
@@ -34,6 +36,9 @@ public class Main extends Application {
         SubjectRepository subjectRepository =
                 new SubjectRepository();
 
+        StudySessionRepository studySessionRepository =
+                new StudySessionRepository();
+
 
         // Create services
         TaskService taskService =
@@ -41,6 +46,11 @@ public class Main extends Application {
 
         SubjectService subjectService =
                 new SubjectService(subjectRepository);
+
+        StudySessionService studySessionService =
+                new StudySessionService(
+                        studySessionRepository
+                );
 
 
         // Create controllers
@@ -50,11 +60,11 @@ public class Main extends Application {
                         subjectService
                 );
 
-
         TimerController timerController =
                 new TimerController(
                         subjectService,
-                        taskService
+                        taskService,
+                        studySessionService
                 );
 
 
@@ -96,4 +106,5 @@ public class Main extends Application {
 
         launch(args);
     }
+
 }

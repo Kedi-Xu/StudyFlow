@@ -3,8 +3,12 @@ package com.studyflow.controller;
 import com.studyflow.model.Subject;
 import com.studyflow.model.Task;
 
+import com.studyflow.model.StudySession;
+import com.studyflow.model.StudySessionStatus;
+
 import com.studyflow.service.SubjectService;
 import com.studyflow.service.TaskService;
+import com.studyflow.service.StudySessionService;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -15,6 +19,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 
 import javafx.scene.control.*;
+
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -24,75 +29,104 @@ import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import java.sql.SQLException;
+
+import java.time.LocalDateTime;
+
 import java.util.Optional;
 
 
 public class TimerController {
 
     private final SubjectService subjectService;
+
     private final TaskService taskService;
 
+    private final StudySessionService studySessionService;
+
+
     private ComboBox<Subject> subjectBox;
+
     private ComboBox<Task> taskBox;
 
     private TextField contentField;
 
+
     private Label timerLabel;
+
     private Label statusLabel;
+
     private Label messageLabel;
 
+
     private Button startButton;
+
     private Button pauseButton;
+
     private Button resumeButton;
+
     private Button finishButton;
+
     private Button addSubjectButton;
+
 
     private Timeline timeline;
 
-    // Timer state
+
     private boolean started = false;
+
     private boolean running = false;
+
     private boolean finished = false;
 
+
     private long accumulatedSeconds = 0;
+
     private long segmentStartNanos = 0;
 
-    // Remember current session information
+
     private Integer selectedSubjectId;
+
     private Integer selectedTaskId;
 
     private String sessionContent = "";
 
 
+    private StudySession currentSession;
+
+
     public TimerController(
             SubjectService subjectService,
-            TaskService taskService) {
+            TaskService taskService,
+            StudySessionService studySessionService) {
 
         this.subjectService = subjectService;
+
         this.taskService = taskService;
+
+        this.studySessionService = studySessionService;
     }
 
 
     // Create Timer page
     public VBox createView() {
 
-        if (timeline != null) {
-            timeline.stop();
-        }
-
         VBox page = new VBox(20);
 
         page.getStyleClass().add("timer-page");
 
 
-        // Create input controls
         subjectBox = new ComboBox<>();
+
         subjectBox.setPromptText("Select a subject");
 
+
         taskBox = new ComboBox<>();
+
         taskBox.setPromptText("Optional: link a task");
 
+
         contentField = new TextField();
+
         contentField.setPromptText(
                 "What are you studying?"
         );
@@ -103,7 +137,7 @@ public class TimerController {
         loadOptions();
 
 
-        // Add Subject button
+        // Add Subject
         addSubjectButton = new Button("Add Subject");
 
         addSubjectButton.getStyleClass().add(
@@ -129,24 +163,32 @@ public class TimerController {
         subjectBox.setMaxWidth(Double.MAX_VALUE);
 
 
-        // Form layout
+        // Form
         GridPane form = new GridPane();
 
         form.setHgap(15);
+
         form.setVgap(15);
+
         form.setPadding(new Insets(20));
 
         form.getStyleClass().add("timer-form");
 
 
         form.add(new Label("Subject:"), 0, 0);
+
         form.add(subjectRow, 1, 0);
 
+
         form.add(new Label("Related Task:"), 0, 1);
+
         form.add(taskBox, 1, 1);
 
+
         form.add(new Label("Study Content:"), 0, 2);
+
         form.add(contentField, 1, 2);
+
 
         GridPane.setHgrow(
                 contentField,
@@ -224,16 +266,13 @@ public class TimerController {
         buttonBox.setAlignment(Pos.CENTER);
 
 
-        messageLabel = new Label(
-                "Choose a subject and get ready to study."
-        );
+        messageLabel = new Label();
 
         messageLabel.getStyleClass().add(
                 "task-message"
         );
 
 
-        // Timer card
         VBox timerCard = new VBox(
                 20,
                 timerLabel,
@@ -257,7 +296,6 @@ public class TimerController {
         );
 
 
-        // Restore previous timer state
         restoreSelections();
 
         updateTimerDisplay();
@@ -265,19 +303,24 @@ public class TimerController {
         updateControls();
 
 
-        // Update timer every second
-        timeline = new Timeline(
-                new KeyFrame(
-                        Duration.seconds(1),
-                        e -> updateTimerDisplay()
-                )
-        );
+        // Create Timeline only once
+        if (timeline == null) {
 
-        timeline.setCycleCount(
-                Timeline.INDEFINITE
-        );
+            timeline = new Timeline(
+                    new KeyFrame(
+                            Duration.seconds(1),
+                            e -> updateTimerDisplay()
+                    )
+            );
+
+            timeline.setCycleCount(
+                    Timeline.INDEFINITE
+            );
+        }
+
 
         if (running) {
+
             timeline.play();
         }
 
@@ -286,7 +329,7 @@ public class TimerController {
     }
 
 
-    // Configure ComboBox display
+    // Configure ComboBox
     private void configureConverters() {
 
         subjectBox.setConverter(
@@ -358,7 +401,7 @@ public class TimerController {
     }
 
 
-    // Restore selected subject and task
+    // Restore previous selections
     private void restoreSelections() {
 
         if (selectedSubjectId != null) {
@@ -368,6 +411,7 @@ public class TimerController {
                 if (subject.getId() == selectedSubjectId) {
 
                     subjectBox.setValue(subject);
+
                     break;
                 }
             }
@@ -381,16 +425,18 @@ public class TimerController {
                 if (task.getId() == selectedTaskId) {
 
                     taskBox.setValue(task);
+
                     break;
                 }
             }
         }
 
+
         contentField.setText(sessionContent);
     }
 
 
-    // Create a new subject
+    // Create a subject
     private void createSubject() {
 
         TextInputDialog dialog =
@@ -440,9 +486,19 @@ public class TimerController {
 
             loadOptions();
 
-            subjectBox.setValue(subject);
 
-            selectedSubjectId = subject.getId();
+            for (Subject item : subjectBox.getItems()) {
+
+                if (item.getId() == subject.getId()) {
+
+                    subjectBox.setValue(item);
+
+                    selectedSubjectId = item.getId();
+
+                    break;
+                }
+            }
+
 
             messageLabel.setText(
                     "Subject created successfully."
@@ -458,10 +514,12 @@ public class TimerController {
     }
 
 
-    // Start timer
+    // Start timer and create database record
     private void startTimer() {
 
         Subject subject = subjectBox.getValue();
+
+        Task task = taskBox.getValue();
 
         String content = contentField.getText();
 
@@ -470,7 +528,7 @@ public class TimerController {
 
             showError(
                     "Missing Subject",
-                    "Please select or create a subject."
+                    "Please select a subject."
             );
 
             return;
@@ -488,9 +546,41 @@ public class TimerController {
         }
 
 
-        selectedSubjectId = subject.getId();
+        LocalDateTime now = LocalDateTime.now();
 
-        Task task = taskBox.getValue();
+
+        StudySession session = new StudySession(
+
+                subject.getId(),
+
+                task == null ? null : task.getId(),
+
+                content.trim(),
+
+                now,
+
+                now
+        );
+
+
+        try {
+
+            studySessionService.createSession(session);
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            showError(
+                    "Start Failed",
+                    e.getMessage()
+            );
+
+            return;
+        }
+
+
+        currentSession = session;
+
+        selectedSubjectId = subject.getId();
 
         selectedTaskId =
                 task == null ? null : task.getId();
@@ -502,6 +592,7 @@ public class TimerController {
 
         segmentStartNanos = System.nanoTime();
 
+
         started = true;
 
         running = true;
@@ -510,6 +601,7 @@ public class TimerController {
 
 
         timeline.playFromStart();
+
 
         messageLabel.setText(
                 "Your study session is running."
@@ -522,15 +614,45 @@ public class TimerController {
     }
 
 
-    // Pause timer
+    // Pause timer and save progress
     private void pauseTimer() {
 
-        if (!running) {
+        if (!running || currentSession == null) {
+
             return;
         }
 
 
-        accumulatedSeconds = getElapsedSeconds();
+        long currentSeconds = getElapsedSeconds();
+
+
+        currentSession.setAccumulatedSeconds(
+                currentSeconds
+        );
+
+        currentSession.setStatus(
+                StudySessionStatus.PAUSED
+        );
+
+
+        try {
+
+            studySessionService.updateSession(
+                    currentSession
+            );
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            showError(
+                    "Pause Failed",
+                    e.getMessage()
+            );
+
+            return;
+        }
+
+
+        accumulatedSeconds = currentSeconds;
 
         running = false;
 
@@ -538,7 +660,7 @@ public class TimerController {
 
 
         messageLabel.setText(
-                "Timer paused. Take a short break."
+                "Timer paused. Your progress has been saved."
         );
 
 
@@ -551,7 +673,35 @@ public class TimerController {
     // Resume timer
     private void resumeTimer() {
 
-        if (!started || running || finished) {
+        if (!started || running || finished
+                || currentSession == null) {
+
+            return;
+        }
+
+
+        currentSession.setLastResumedAt(
+                LocalDateTime.now()
+        );
+
+        currentSession.setStatus(
+                StudySessionStatus.RUNNING
+        );
+
+
+        try {
+
+            studySessionService.updateSession(
+                    currentSession
+            );
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            showError(
+                    "Resume Failed",
+                    e.getMessage()
+            );
+
             return;
         }
 
@@ -564,7 +714,7 @@ public class TimerController {
 
 
         messageLabel.setText(
-                "Welcome back! Your timer is running."
+                "Timer resumed. Keep going!"
         );
 
 
@@ -574,19 +724,50 @@ public class TimerController {
     }
 
 
-    // Finish timer
+    // Finish timer and save final result
     private void finishTimer() {
 
-        if (!started || finished) {
+        if (!started || finished
+                || currentSession == null) {
+
             return;
         }
 
 
-        if (running) {
+        long finalSeconds = getElapsedSeconds();
 
-            accumulatedSeconds = getElapsedSeconds();
+
+        currentSession.setAccumulatedSeconds(
+                finalSeconds
+        );
+
+        currentSession.setEndTime(
+                LocalDateTime.now()
+        );
+
+        currentSession.setStatus(
+                StudySessionStatus.COMPLETED
+        );
+
+
+        try {
+
+            studySessionService.updateSession(
+                    currentSession
+            );
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            showError(
+                    "Finish Failed",
+                    e.getMessage()
+            );
+
+            return;
         }
 
+
+        accumulatedSeconds = finalSeconds;
 
         running = false;
 
@@ -596,8 +777,8 @@ public class TimerController {
 
 
         messageLabel.setText(
-                "Session finished! Total study time: "
-                        + formatDuration(accumulatedSeconds)
+                "Session saved! Total study time: "
+                        + formatDuration(finalSeconds)
         );
 
 
@@ -632,10 +813,8 @@ public class TimerController {
         }
 
 
-        long seconds = getElapsedSeconds();
-
         timerLabel.setText(
-                formatDuration(seconds)
+                formatDuration(getElapsedSeconds())
         );
 
 
@@ -658,7 +837,7 @@ public class TimerController {
     }
 
 
-    // Format seconds into HH:MM:SS
+    // Format duration
     private String formatDuration(long totalSeconds) {
 
         long hours = totalSeconds / 3600;
@@ -666,6 +845,7 @@ public class TimerController {
         long minutes = (totalSeconds % 3600) / 60;
 
         long seconds = totalSeconds % 60;
+
 
         return String.format(
                 "%02d:%02d:%02d",
@@ -715,8 +895,13 @@ public class TimerController {
 
         alert.setHeaderText(null);
 
-        alert.setContentText(message);
+        alert.setContentText(
+                message == null
+                        ? "An unexpected error occurred."
+                        : message
+        );
 
         alert.showAndWait();
     }
+
 }

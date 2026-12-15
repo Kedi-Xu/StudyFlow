@@ -66,4 +66,9 @@
 - 实现 Start、Pause、Resume 和 Finish
 - 实时显示学习时间
 - 完善计时器页面的界面样式
-。
+
+## Day 9 — 学习记录持久化
+
+- 解决了之前计时器的一个问题：关闭软件之后学习记录消失。
+- 新建 StudySession 数据模型，以及对应的 Repository 和 Service。
+- 补充了 StudySession 的单元测试。
