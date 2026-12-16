@@ -1,19 +1,27 @@
 package com.studyflow.view;
 
+import com.studyflow.controller.TaskController;
 import com.studyflow.controller.TimerController;
+import com.studyflow.controller.HistoryController;
 
 import javafx.geometry.Pos;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.VBox;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.Priority;
-import com.studyflow.controller.TaskController;
+
 import javafx.scene.Node;
 
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
 public class MainView {
+
+    private final TaskController taskController;
+    private final TimerController timerController;
+    private final HistoryController historyController;
 
     private BorderPane root;
 
@@ -23,19 +31,29 @@ public class MainView {
     private Button historyButton;
     private Button reportsButton;
 
+    public MainView(
+            TaskController taskController,
+            TimerController timerController,
+            HistoryController historyController) {
+
+        this.taskController = taskController;
+        this.timerController = timerController;
+        this.historyController = historyController;
+    }
+
     public BorderPane create() {
 
         root = new BorderPane();
+
         root.getStyleClass().add("app-root");
 
         root.setLeft(createSidebar());
 
-        showPage(
+        navigate(
                 "Dashboard",
                 "Welcome to your personal study workspace.",
-                createDashboardContent()
+                dashboardButton
         );
-        setActiveButton(dashboardButton);
 
         return root;
     }
@@ -44,44 +62,66 @@ public class MainView {
     private VBox createSidebar() {
 
         VBox sidebar = new VBox(12);
+
         sidebar.getStyleClass().add("sidebar");
 
         Label brand = new Label("StudyFlow");
+
         brand.getStyleClass().add("brand");
 
         Label section = new Label("WORKSPACE");
+
         section.getStyleClass().add("sidebar-section");
 
         dashboardButton = createNavButton("Dashboard");
+
         tasksButton = createNavButton("My Tasks");
+
         timerButton = createNavButton("Study Timer");
+
         historyButton = createNavButton("History");
+
         reportsButton = createNavButton("Reports");
 
         dashboardButton.setOnAction(e ->
-                navigate("Dashboard",
+                navigate(
+                        "Dashboard",
                         "Welcome to your personal study workspace.",
-                        dashboardButton));
+                        dashboardButton
+                )
+        );
 
         tasksButton.setOnAction(e ->
-                navigate("My Tasks",
+                navigate(
+                        "My Tasks",
                         "Manage your daily study tasks.",
-                        tasksButton));
+                        tasksButton
+                )
+        );
 
         timerButton.setOnAction(e ->
-                navigate("Study Timer",
+                navigate(
+                        "Study Timer",
                         "Track your study sessions.",
-                        timerButton));
+                        timerButton
+                )
+        );
 
         historyButton.setOnAction(e ->
-                navigate("History",
+                navigate(
+                        "History",
                         "Review your previous study sessions.",
-                        historyButton));
+                        historyButton
+                )
+        );
 
         reportsButton.setOnAction(e ->
-                navigate("Reports",
+                navigate(
+                        "Reports",
                         "Analyze your study performance.",
-                        reportsButton));
+                        reportsButton
+                )
+        );
 
         sidebar.getChildren().addAll(
                 brand,
@@ -104,20 +144,19 @@ public class MainView {
         button.getStyleClass().add("nav-button");
 
         button.setMaxWidth(Double.MAX_VALUE);
+
         button.setAlignment(Pos.CENTER_LEFT);
 
         return button;
     }
 
-    // Switch page
-// Switch page
+    // Navigate to selected page
     private void navigate(
             String title,
             String subtitle,
             Button selectedButton) {
 
         Node pageContent = null;
-
 
         if (selectedButton == dashboardButton) {
 
@@ -130,19 +169,18 @@ public class MainView {
         } else if (selectedButton == timerButton) {
 
             pageContent = timerController.createView();
+
+        } else if (selectedButton == historyButton) {
+
+            pageContent = historyController.createView();
         }
 
-        showPage(
-                title,
-                subtitle,
-                pageContent
-        );
+        showPage(title, subtitle, pageContent);
 
         setActiveButton(selectedButton);
     }
 
-
-    // Display page content
+    // Display page
     private void showPage(
             String title,
             String subtitle,
@@ -152,33 +190,36 @@ public class MainView {
 
         content.getStyleClass().add("content-area");
 
-
         Label pageTitle = new Label(title);
 
         pageTitle.getStyleClass().add("page-title");
 
-
         Label pageSubtitle = new Label(subtitle);
 
         pageSubtitle.getStyleClass().add("page-subtitle");
-
 
         content.getChildren().addAll(
                 pageTitle,
                 pageSubtitle
         );
 
-
         if (pageContent != null) {
 
             content.getChildren().add(pageContent);
-        }
 
+            if (pageContent instanceof VBox) {
+
+                VBox.setVgrow(
+                        pageContent,
+                        Priority.ALWAYS
+                );
+            }
+        }
 
         root.setCenter(content);
     }
 
-
+    // Create Dashboard
     private GridPane createDashboardContent() {
 
         GridPane grid = new GridPane();
@@ -186,13 +227,18 @@ public class MainView {
         grid.setHgap(16);
         grid.setVgap(16);
 
-        // Configure two equal-width columns
-        ColumnConstraints column1 = new ColumnConstraints();
+        ColumnConstraints column1 =
+                new ColumnConstraints();
+
         column1.setPercentWidth(50);
+
         column1.setHgrow(Priority.ALWAYS);
 
-        ColumnConstraints column2 = new ColumnConstraints();
+        ColumnConstraints column2 =
+                new ColumnConstraints();
+
         column2.setPercentWidth(50);
+
         column2.setHgrow(Priority.ALWAYS);
 
         grid.getColumnConstraints().addAll(
@@ -200,61 +246,46 @@ public class MainView {
                 column2
         );
 
-        // Create statistic cards
-        VBox subjectsCard = createStatCard(
-                "Total Subjects",
-                "4",
-                "Learning categories"
+        grid.add(
+                createStatCard(
+                        "Total Subjects",
+                        "—",
+                        "Learning categories"
+                ),
+                0, 0
         );
 
-        VBox studyTimeCard = createStatCard(
-                "Today's Study Time",
-                "2h 30m",
-                "Total time today"
+        grid.add(
+                createStatCard(
+                        "Today's Study Time",
+                        "—",
+                        "Total time today"
+                ),
+                1, 0
         );
 
-        VBox completionCard = createStatCard(
-                "Task Completion",
-                "60%",
-                "3 of 5 tasks completed"
+        grid.add(
+                createStatCard(
+                        "Task Completion",
+                        "—",
+                        "Today's task progress"
+                ),
+                0, 1
         );
 
-        VBox streakCard = createStatCard(
-                "Study Streak",
-                "3 days",
-                "Consecutive study days"
+        grid.add(
+                createStatCard(
+                        "Study Streak",
+                        "—",
+                        "Consecutive study days"
+                ),
+                1, 1
         );
-
-        // Add cards to grid
-        grid.add(subjectsCard, 0, 0);
-        grid.add(studyTimeCard, 1, 0);
-
-        grid.add(completionCard, 0, 1);
-        grid.add(streakCard, 1, 1);
 
         return grid;
     }
 
-
-    // Update selected button style
-    private void setActiveButton(Button selected) {
-
-        Button[] buttons = {
-                dashboardButton,
-                tasksButton,
-                timerButton,
-                historyButton,
-                reportsButton
-        };
-
-        for (Button button : buttons) {
-            button.getStyleClass().remove("nav-button-active");
-        }
-
-        selected.getStyleClass().add("nav-button-active");
-    }
-
-
+    // Create reusable statistic card
     private VBox createStatCard(
             String titleText,
             String valueText,
@@ -265,13 +296,17 @@ public class MainView {
         card.getStyleClass().add("stat-card");
 
         Label title = new Label(titleText);
+
         title.getStyleClass().add("stat-label");
 
         Label value = new Label(valueText);
+
         value.getStyleClass().add("stat-value");
 
         Label description = new Label(descriptionText);
-        description.getStyleClass().add("stat-description");
+
+        description.getStyleClass()
+                .add("stat-description");
 
         card.getChildren().addAll(
                 title,
@@ -284,17 +319,24 @@ public class MainView {
         return card;
     }
 
-    private final TaskController taskController;
+    // Highlight selected button
+    private void setActiveButton(Button selected) {
 
-    private final TimerController timerController;
+        Button[] buttons = {
+                dashboardButton,
+                tasksButton,
+                timerButton,
+                historyButton,
+                reportsButton
+        };
 
+        for (Button button : buttons) {
 
-    public MainView(
-            TaskController taskController,
-            TimerController timerController) {
+            button.getStyleClass()
+                    .remove("nav-button-active");
+        }
 
-        this.taskController = taskController;
-
-        this.timerController = timerController;
+        selected.getStyleClass()
+                .add("nav-button-active");
     }
 }

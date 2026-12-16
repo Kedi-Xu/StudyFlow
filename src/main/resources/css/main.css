@@ -326,3 +326,41 @@
     -fx-min-width: 90px;
     -fx-padding: 11px 18px;
 }
+
+/* =========================
+   Study History
+   ========================= */
+
+.history-page {
+    -fx-spacing: 18px;
+}
+
+.history-filter {
+    -fx-background-color: white;
+    -fx-padding: 16px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-color: #E4E9F1;
+}
+
+.history-summary {
+    -fx-background-color: white;
+    -fx-padding: 18px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+    -fx-border-color: #E4E9F1;
+}
+
+.history-summary-label {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #344663;
+}
+
+.history-filter .date-picker {
+    -fx-pref-height: 36px;
+}
+
+.history-filter .combo-box {
+    -fx-pref-height: 36px;
+}

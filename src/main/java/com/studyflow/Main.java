@@ -2,6 +2,7 @@ package com.studyflow;
 
 import com.studyflow.controller.TaskController;
 import com.studyflow.controller.TimerController;
+import com.studyflow.controller.HistoryController;
 
 import com.studyflow.database.DatabaseInitializer;
 
@@ -12,13 +13,13 @@ import com.studyflow.repository.StudySessionRepository;
 import com.studyflow.service.TaskService;
 import com.studyflow.service.SubjectService;
 import com.studyflow.service.StudySessionService;
+import com.studyflow.service.StudyHistoryService;
 
 import com.studyflow.view.MainView;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
-
 
 public class Main extends Application {
 
@@ -28,8 +29,7 @@ public class Main extends Application {
         // Initialize database
         DatabaseInitializer.initialize();
 
-
-        // Create repositories
+        // Repositories
         TaskRepository taskRepository =
                 new TaskRepository();
 
@@ -39,8 +39,7 @@ public class Main extends Application {
         StudySessionRepository studySessionRepository =
                 new StudySessionRepository();
 
-
-        // Create services
+        // Services
         TaskService taskService =
                 new TaskService(taskRepository);
 
@@ -52,8 +51,12 @@ public class Main extends Application {
                         studySessionRepository
                 );
 
+        StudyHistoryService historyService =
+                new StudyHistoryService(
+                        studySessionService
+                );
 
-        // Create controllers
+        // Controllers
         TaskController taskController =
                 new TaskController(
                         taskService,
@@ -67,14 +70,19 @@ public class Main extends Application {
                         studySessionService
                 );
 
-
-        // Create main view
-        MainView mainView =
-                new MainView(
-                        taskController,
-                        timerController
+        HistoryController historyController =
+                new HistoryController(
+                        historyService,
+                        subjectService,
+                        taskService
                 );
 
+        // Main view
+        MainView mainView = new MainView(
+                taskController,
+                timerController,
+                historyController
+        );
 
         Scene scene = new Scene(
                 mainView.create(),
@@ -82,18 +90,15 @@ public class Main extends Application {
                 720
         );
 
-
         scene.getStylesheets().add(
                 getClass()
                         .getResource("/css/main.css")
                         .toExternalForm()
         );
 
-
         stage.setTitle("StudyFlow");
 
         stage.setMinWidth(900);
-
         stage.setMinHeight(600);
 
         stage.setScene(scene);
@@ -101,10 +106,8 @@ public class Main extends Application {
         stage.show();
     }
 
-
     public static void main(String[] args) {
 
         launch(args);
     }
-
 }
