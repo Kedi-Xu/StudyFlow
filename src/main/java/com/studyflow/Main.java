@@ -1,62 +1,99 @@
 package com.studyflow;
 
-import com.studyflow.controller.TaskController;
-import com.studyflow.controller.TimerController;
-import com.studyflow.controller.HistoryController;
-
+import com.studyflow.controller.*;
 import com.studyflow.database.DatabaseInitializer;
+import com.studyflow.database.DatabaseManager;
 
-import com.studyflow.repository.TaskRepository;
-import com.studyflow.repository.SubjectRepository;
-import com.studyflow.repository.StudySessionRepository;
-
-import com.studyflow.service.TaskService;
-import com.studyflow.service.SubjectService;
-import com.studyflow.service.StudySessionService;
-import com.studyflow.service.StudyHistoryService;
-
+import com.studyflow.repository.*;
+import com.studyflow.service.*;
 import com.studyflow.view.MainView;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
 public class Main extends Application {
+
+    private FileChannel instanceChannel;
+    private FileLock instanceLock;
 
     @Override
     public void start(Stage stage) throws Exception {
 
-        // Initialize database
+        // Prevent multiple application instances
+        Path lockPath = DatabaseManager.getDatabaseFile()
+                .toAbsolutePath()
+                .resolveSibling("studyflow.lock");
+
+        Files.createDirectories(lockPath.getParent());
+
+        instanceChannel = FileChannel.open(
+                lockPath,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE
+        );
+
+        instanceLock = instanceChannel.tryLock();
+
+        if (instanceLock == null) {
+
+            Alert alert = new Alert(
+                    Alert.AlertType.WARNING,
+                    "StudyFlow is already running."
+            );
+
+            alert.showAndWait();
+
+            Platform.exit();
+
+            return;
+        }
+
         DatabaseInitializer.initialize();
 
-        // Repositories
         TaskRepository taskRepository =
                 new TaskRepository();
 
         SubjectRepository subjectRepository =
                 new SubjectRepository();
 
-        StudySessionRepository studySessionRepository =
+        StudySessionRepository sessionRepository =
                 new StudySessionRepository();
 
-        // Services
         TaskService taskService =
                 new TaskService(taskRepository);
 
         SubjectService subjectService =
                 new SubjectService(subjectRepository);
 
-        StudySessionService studySessionService =
-                new StudySessionService(
-                        studySessionRepository
-                );
+        StudySessionService sessionService =
+                new StudySessionService(sessionRepository);
 
         StudyHistoryService historyService =
-                new StudyHistoryService(
-                        studySessionService
+                new StudyHistoryService(sessionService);
+
+        StudyTimerService timerService =
+                new StudyTimerService(sessionService);
+
+        DashboardService dashboardService =
+                new DashboardService(
+                        subjectService,
+                        taskService,
+                        historyService
                 );
 
-        // Controllers
+        // Restore unfinished session
+        timerService.recoverUnfinished();
+
         TaskController taskController =
                 new TaskController(
                         taskService,
@@ -67,7 +104,7 @@ public class Main extends Application {
                 new TimerController(
                         subjectService,
                         taskService,
-                        studySessionService
+                        timerService
                 );
 
         HistoryController historyController =
@@ -77,11 +114,11 @@ public class Main extends Application {
                         taskService
                 );
 
-        // Main view
         MainView mainView = new MainView(
                 taskController,
                 timerController,
-                historyController
+                historyController,
+                dashboardService
         );
 
         Scene scene = new Scene(
@@ -100,10 +137,37 @@ public class Main extends Application {
 
         stage.setMinWidth(900);
         stage.setMinHeight(600);
-
         stage.setScene(scene);
 
+        // Save timer state before closing
+        stage.setOnCloseRequest(event -> {
+
+            if (!timerController.prepareToClose()) {
+
+                event.consume();
+            }
+        });
+
         stage.show();
+    }
+
+    @Override
+    public void stop() throws IOException {
+
+        try {
+
+            if (instanceLock != null) {
+
+                instanceLock.release();
+            }
+
+        } finally {
+
+            if (instanceChannel != null) {
+
+                instanceChannel.close();
+            }
+        }
     }
 
     public static void main(String[] args) {

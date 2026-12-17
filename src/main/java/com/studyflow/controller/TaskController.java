@@ -1,853 +1,537 @@
 package com.studyflow.controller;
 
+import com.studyflow.model.StudySession;
 import com.studyflow.model.Subject;
 import com.studyflow.model.Task;
-import com.studyflow.model.TaskPriority;
-import com.studyflow.model.TaskStatus;
 
+import com.studyflow.service.StudyTimerService;
 import com.studyflow.service.SubjectService;
 import com.studyflow.service.TaskService;
 
-import javafx.beans.property.ReadOnlyStringWrapper;
-
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 
 import javafx.scene.control.*;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 
+import javafx.util.Duration;
 import javafx.util.StringConverter;
 
 import java.sql.SQLException;
-import java.time.LocalDate;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
-
-public class TaskController {
-
-    private final TaskService taskService;
+public class TimerController {
 
     private final SubjectService subjectService;
+    private final TaskService taskService;
+    private final StudyTimerService timerService;
 
-    private TableView<Task> taskTable;
+    private ComboBox<Subject> subjectBox;
+    private ComboBox<Task> taskBox;
 
-    private ObservableList<Task> taskItems;
+    private TextField contentField;
 
-    private final Map<Integer, String> subjectNames =
-            new HashMap<>();
-
+    private Label timerLabel;
+    private Label statusLabel;
     private Label messageLabel;
 
+    private Button startButton;
+    private Button pauseButton;
+    private Button resumeButton;
+    private Button finishButton;
+    private Button addSubjectButton;
+    private Button clearTaskButton;
 
-    public TaskController(
+    private Timeline timeline;
+
+    private int tickCount;
+
+    public TimerController(
+            SubjectService subjectService,
             TaskService taskService,
-            SubjectService subjectService) {
-
-        this.taskService = taskService;
+            StudyTimerService timerService) {
 
         this.subjectService = subjectService;
+        this.taskService = taskService;
+        this.timerService = timerService;
     }
 
-
-    // Create My Tasks page
     public VBox createView() {
 
-        VBox page = new VBox(16);
+        if (timeline != null) {
+            timeline.stop();
+        }
 
-        page.getStyleClass().add("task-page");
+        VBox page = new VBox(20);
 
-        taskItems = FXCollections.observableArrayList();
+        page.getStyleClass().add("timer-page");
 
-        taskTable = new TableView<>();
+        subjectBox = new ComboBox<>();
+        subjectBox.setPromptText("Select a subject");
 
-        configureTable();
+        taskBox = new ComboBox<>();
+        taskBox.setPromptText("Optional: link a task");
 
+        contentField = new TextField();
+        contentField.setPromptText("What are you studying?");
 
-        // Toolbar
-        HBox toolbar = new HBox(10);
+        configureConverters();
 
-        toolbar.getStyleClass().add("task-toolbar");
+        addSubjectButton = new Button("Add Subject");
+        addSubjectButton.getStyleClass().add("secondary-button");
+        addSubjectButton.setOnAction(e -> createSubject());
 
+        clearTaskButton = new Button("Clear");
+        clearTaskButton.getStyleClass().add("secondary-button");
+        clearTaskButton.setOnAction(e -> taskBox.setValue(null));
 
-        Button addButton = new Button("Add Task");
-
-        addButton.getStyleClass().add("primary-button");
-
-
-        Button editButton = new Button("Edit");
-
-        editButton.getStyleClass().add("secondary-button");
-
-
-        Button deleteButton = new Button("Delete");
-
-        deleteButton.getStyleClass().add("secondary-button");
-
-
-        Button statusButton = new Button("Change Status");
-
-        statusButton.getStyleClass().add("secondary-button");
-
-
-        // Disable buttons until a task is selected
-        editButton.setDisable(true);
-
-        deleteButton.setDisable(true);
-
-        statusButton.setDisable(true);
-
-
-        taskTable.getSelectionModel()
-                .selectedItemProperty()
-                .addListener((observable, oldValue, newValue) -> {
-
-                    boolean noSelection = newValue == null;
-
-                    editButton.setDisable(noSelection);
-
-                    deleteButton.setDisable(noSelection);
-
-                    statusButton.setDisable(noSelection);
-                });
-
-
-        // Button actions
-        addButton.setOnAction(e ->
-                showTaskDialog(null)
+        HBox subjectRow = new HBox(
+                10, subjectBox, addSubjectButton
         );
 
-        editButton.setOnAction(e ->
-                editSelectedTask()
+        HBox taskRow = new HBox(
+                10, taskBox, clearTaskButton
         );
 
-        deleteButton.setOnAction(e ->
-                deleteSelectedTask()
-        );
+        subjectBox.setMaxWidth(Double.MAX_VALUE);
+        taskBox.setMaxWidth(Double.MAX_VALUE);
 
-        statusButton.setOnAction(e ->
-                changeTaskStatus()
-        );
+        HBox.setHgrow(subjectBox, Priority.ALWAYS);
+        HBox.setHgrow(taskBox, Priority.ALWAYS);
 
+        GridPane form = new GridPane();
 
-        toolbar.getChildren().addAll(
-                addButton,
-                editButton,
-                deleteButton,
-                statusButton
-        );
+        form.setHgap(15);
+        form.setVgap(15);
+        form.setPadding(new Insets(20));
 
+        form.getStyleClass().add("timer-form");
+
+        form.add(new Label("Subject:"), 0, 0);
+        form.add(subjectRow, 1, 0);
+
+        form.add(new Label("Related Task:"), 0, 1);
+        form.add(taskRow, 1, 1);
+
+        form.add(new Label("Study Content:"), 0, 2);
+        form.add(contentField, 1, 2);
+
+        GridPane.setHgrow(subjectRow, Priority.ALWAYS);
+        GridPane.setHgrow(taskRow, Priority.ALWAYS);
+        GridPane.setHgrow(contentField, Priority.ALWAYS);
+
+        timerLabel = new Label("00:00:00");
+        timerLabel.getStyleClass().add("timer-display");
+
+        statusLabel = new Label();
+        statusLabel.getStyleClass().add("timer-status");
 
         messageLabel = new Label();
-
         messageLabel.getStyleClass().add("task-message");
+        messageLabel.setWrapText(true);
 
+        startButton = createButton("Start", true);
+        pauseButton = createButton("Pause", false);
+        resumeButton = createButton("Resume", false);
+        finishButton = createButton("Finish", false);
 
-        page.getChildren().addAll(
-                toolbar,
-                taskTable,
+        startButton.setOnAction(e -> startTimer());
+
+        pauseButton.setOnAction(e -> runAction(() -> {
+
+            timerService.pause();
+
+            messageLabel.setText("Timer paused. Progress saved.");
+        }));
+
+        resumeButton.setOnAction(e -> runAction(() -> {
+
+            timerService.resume();
+
+            messageLabel.setText("Study session resumed.");
+        }));
+
+        finishButton.setOnAction(e -> runAction(() -> {
+
+            timerService.finish();
+
+            messageLabel.setText(
+                    "Session saved: "
+                            + formatDuration(
+                            timerService.getElapsedSeconds()
+                    )
+            );
+        }));
+
+        HBox buttonBox = new HBox(
+                12,
+                startButton,
+                pauseButton,
+                resumeButton,
+                finishButton
+        );
+
+        buttonBox.setAlignment(Pos.CENTER);
+
+        VBox timerCard = new VBox(
+                20,
+                timerLabel,
+                statusLabel,
+                buttonBox,
                 messageLabel
         );
 
+        timerCard.getStyleClass().add("timer-card");
+        timerCard.setAlignment(Pos.CENTER);
+        timerCard.setPadding(new Insets(35));
 
-        VBox.setVgrow(taskTable, Priority.ALWAYS);
+        page.getChildren().addAll(form, timerCard);
 
-        refreshTasks();
+        loadOptions();
+
+        restoreSelections();
+
+        updateDisplay();
+
+        // Refresh display every second
+        timeline = new Timeline(
+                new KeyFrame(
+                        Duration.seconds(1),
+                        e -> onTimerTick()
+                )
+        );
+
+        timeline.setCycleCount(Timeline.INDEFINITE);
+
+        timeline.play();
 
         return page;
     }
 
+    private Button createButton(
+            String text,
+            boolean primary) {
 
-    // Configure task table
-    private void configureTable() {
+        Button button = new Button(text);
 
-        taskTable.setItems(taskItems);
-
-        taskTable.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY
+        button.getStyleClass().add(
+                primary
+                        ? "primary-button"
+                        : "secondary-button"
         );
 
-
-        // Task title
-        TableColumn<Task, String> titleColumn =
-                new TableColumn<>("Task");
-
-        titleColumn.setCellValueFactory(data ->
-                new ReadOnlyStringWrapper(
-                        data.getValue().getTitle()
-                )
-        );
-
-
-        // Subject
-        TableColumn<Task, String> subjectColumn =
-                new TableColumn<>("Subject");
-
-        subjectColumn.setCellValueFactory(data -> {
-
-            Integer subjectId =
-                    data.getValue().getSubjectId();
-
-            String name =
-                    subjectId == null
-                            ? "No Subject"
-                            : subjectNames.getOrDefault(
-                            subjectId,
-                            "Unknown"
-                    );
-
-            return new ReadOnlyStringWrapper(name);
-        });
-
-
-        // Date
-        TableColumn<Task, String> dateColumn =
-                new TableColumn<>("Date");
-
-        dateColumn.setCellValueFactory(data -> {
-
-            LocalDate date =
-                    data.getValue().getTaskDate();
-
-            return new ReadOnlyStringWrapper(
-                    date == null ? "-" : date.toString()
-            );
-        });
-
-
-        // Priority
-        TableColumn<Task, String> priorityColumn =
-                new TableColumn<>("Priority");
-
-        priorityColumn.setCellValueFactory(data -> {
-
-            TaskPriority priority =
-                    data.getValue().getPriority();
-
-            return new ReadOnlyStringWrapper(
-                    priority == null ? "-" : priority.name()
-            );
-        });
-
-
-        // Status
-        TableColumn<Task, String> statusColumn =
-                new TableColumn<>("Status");
-
-        statusColumn.setCellValueFactory(data -> {
-
-            TaskStatus status =
-                    data.getValue().getStatus();
-
-            return new ReadOnlyStringWrapper(
-                    status == null ? "-" : status.name()
-            );
-        });
-
-
-        taskTable.getColumns().addAll(
-                titleColumn,
-                subjectColumn,
-                dateColumn,
-                priorityColumn,
-                statusColumn
-        );
-
-
-        taskTable.setPlaceholder(
-                new Label("No tasks yet. Add your first task!")
-        );
+        return button;
     }
 
+    private void configureConverters() {
 
-    // Load tasks from database
-    private boolean refreshTasks() {
+        subjectBox.setConverter(new StringConverter<Subject>() {
+
+            @Override
+            public String toString(Subject subject) {
+
+                return subject == null
+                        ? ""
+                        : subject.getName();
+            }
+
+            @Override
+            public Subject fromString(String text) {
+                return null;
+            }
+        });
+
+        taskBox.setConverter(new StringConverter<Task>() {
+
+            @Override
+            public String toString(Task task) {
+
+                return task == null
+                        ? ""
+                        : task.getTitle();
+            }
+
+            @Override
+            public Task fromString(String text) {
+                return null;
+            }
+        });
+    }
+
+    private void loadOptions() {
 
         try {
 
-            subjectNames.clear();
+            subjectBox.setItems(
+                    FXCollections.observableArrayList(
+                            subjectService.getAllSubjects()
+                    )
+            );
 
-            List<Subject> subjects =
-                    subjectService.getAllSubjects();
+            taskBox.setItems(
+                    FXCollections.observableArrayList(
+                            taskService.getAllTasks()
+                    )
+            );
 
-            for (Subject subject : subjects) {
+        } catch (SQLException e) {
 
-                subjectNames.put(
-                        subject.getId(),
-                        subject.getName()
-                );
+            showError(e.getMessage());
+        }
+    }
+
+    private void restoreSelections() {
+
+        StudySession session =
+                timerService.getCurrentSession();
+
+        if (session == null) {
+
+            messageLabel.setText("Ready to study.");
+
+            return;
+        }
+
+        for (Subject subject : subjectBox.getItems()) {
+
+            if (subject.getId() == session.getSubjectId()) {
+
+                subjectBox.setValue(subject);
+
+                break;
             }
+        }
 
+        taskBox.setValue(null);
 
-            List<Task> tasks =
-                    taskService.getAllTasks();
+        if (session.getTaskId() != null) {
 
-            taskItems.setAll(tasks);
+            for (Task task : taskBox.getItems()) {
+
+                if (task.getId() == session.getTaskId()) {
+
+                    taskBox.setValue(task);
+
+                    break;
+                }
+            }
+        }
+
+        contentField.setText(session.getContent());
+
+        if (timerService.isActive()
+                && !timerService.isRunning()) {
 
             messageLabel.setText(
-                    "Total tasks: " + tasks.size()
+                    "Session paused. Resume or finish it."
             );
+        }
+    }
+
+    private void createSubject() {
+
+        TextInputDialog dialog = new TextInputDialog();
+
+        dialog.setTitle("Add Subject");
+        dialog.setHeaderText("Create a study subject");
+        dialog.setContentText("Subject name:");
+
+        Optional<String> result = dialog.showAndWait();
+
+        if (result.isEmpty()) {
+            return;
+        }
+
+        try {
+
+            Subject subject = new Subject(
+                    result.get().trim(),
+                    "#4F46E5"
+            );
+
+            subjectService.createSubject(subject);
+
+            loadOptions();
+
+            for (Subject item : subjectBox.getItems()) {
+
+                if (item.getId() == subject.getId()) {
+
+                    subjectBox.setValue(item);
+
+                    break;
+                }
+            }
+
+            messageLabel.setText("Subject created.");
+
+        } catch (SQLException | IllegalArgumentException e) {
+
+            showError(e.getMessage());
+        }
+    }
+
+    private void startTimer() {
+
+        Subject subject = subjectBox.getValue();
+        Task task = taskBox.getValue();
+
+        if (subject == null) {
+
+            showError("Please select a subject.");
+
+            return;
+        }
+
+        if (task != null
+                && task.getSubjectId() != null
+                && task.getSubjectId() != subject.getId()) {
+
+            showError(
+                    "The selected task belongs to another subject."
+            );
+
+            return;
+        }
+
+        runAction(() -> {
+
+            timerService.start(
+                    subject.getId(),
+                    task == null ? null : task.getId(),
+                    contentField.getText()
+            );
+
+            tickCount = 0;
+
+            messageLabel.setText("Study session started.");
+        });
+    }
+
+    // Automatically save progress every five seconds
+    private void onTimerTick() {
+
+        updateDisplay();
+
+        if (!timerService.isRunning()) {
+            return;
+        }
+
+        tickCount++;
+
+        if (tickCount >= 5) {
+
+            tickCount = 0;
+
+            try {
+
+                timerService.checkpoint();
+
+                messageLabel.setText("Running · Progress saved");
+
+            } catch (SQLException e) {
+
+                messageLabel.setText(
+                        "Unable to save progress. Retrying shortly."
+                );
+            }
+        }
+    }
+
+    private void updateDisplay() {
+
+        timerLabel.setText(
+                formatDuration(timerService.getElapsedSeconds())
+        );
+
+        StudySession session =
+                timerService.getCurrentSession();
+
+        statusLabel.setText(
+                session == null
+                        ? "Not started"
+                        : session.getStatus().name()
+        );
+
+        boolean active = timerService.isActive();
+        boolean running = timerService.isRunning();
+
+        startButton.setDisable(active);
+        pauseButton.setDisable(!running);
+        resumeButton.setDisable(!active || running);
+        finishButton.setDisable(!active);
+
+        subjectBox.setDisable(active);
+        taskBox.setDisable(active);
+        contentField.setDisable(active);
+
+        addSubjectButton.setDisable(active);
+        clearTaskButton.setDisable(active);
+    }
+
+    private String formatDuration(long seconds) {
+
+        return String.format(
+                "%02d:%02d:%02d",
+                seconds / 3600,
+                seconds % 3600 / 60,
+                seconds % 60
+        );
+    }
+
+    private void runAction(TimerAction action) {
+
+        try {
+
+            action.run();
+
+        } catch (SQLException
+                 | IllegalArgumentException
+                 | IllegalStateException e) {
+
+            showError(e.getMessage());
+
+            if (timerService.isActive()) {
+                restoreSelections();
+            }
+        }
+
+        updateDisplay();
+    }
+
+    // Save progress before closing the application
+    public boolean prepareToClose() {
+
+        try {
+
+            timerService.pause();
+
+            if (timeline != null) {
+                timeline.stop();
+            }
 
             return true;
 
         } catch (SQLException e) {
 
-            showDatabaseError("load tasks", e);
+            showError(
+                    "Unable to save the current session. "
+                            + "Please try closing again."
+            );
 
             return false;
         }
     }
 
+    private void showError(String message) {
 
-    // Add or edit task
-    private void showTaskDialog(Task existingTask) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
 
-        List<Subject> subjects;
-
-        try {
-
-            subjects = subjectService.getAllSubjects();
-
-        } catch (SQLException e) {
-
-            showDatabaseError("load subjects", e);
-
-            return;
-        }
-
-
-        boolean editing = existingTask != null;
-
-        Dialog<ButtonType> dialog = new Dialog<>();
-
-        dialog.setTitle(
-                editing ? "Edit Task" : "Add Task"
-        );
-
-        dialog.setHeaderText(
-                editing
-                        ? "Update your study task."
-                        : "Create a new study task."
-        );
-
-
-        ButtonType saveButtonType =
-                new ButtonType(
-                        "Save",
-                        ButtonBar.ButtonData.OK_DONE
-                );
-
-
-        dialog.getDialogPane()
-                .getButtonTypes()
-                .addAll(
-                        saveButtonType,
-                        ButtonType.CANCEL
-                );
-
-
-        // Task title
-        TextField titleField = new TextField();
-
-        titleField.setPromptText("Enter task title");
-
-
-        // Subject
-        ComboBox<Subject> subjectBox =
-                new ComboBox<>(
-                        FXCollections.observableArrayList(subjects)
-                );
-
-        subjectBox.setPromptText("No Subject");
-
-        subjectBox.setConverter(
-                new StringConverter<Subject>() {
-
-                    @Override
-                    public String toString(Subject subject) {
-
-                        return subject == null
-                                ? ""
-                                : subject.getName();
-                    }
-
-                    @Override
-                    public Subject fromString(String string) {
-
-                        return null;
-                    }
-                }
-        );
-
-
-        // Date
-        DatePicker datePicker = new DatePicker();
-
-
-        // Priority
-        ComboBox<TaskPriority> priorityBox =
-                new ComboBox<>(
-                        FXCollections.observableArrayList(
-                                TaskPriority.values()
-                        )
-                );
-
-
-        // Status
-        ComboBox<TaskStatus> statusBox =
-                new ComboBox<>(
-                        FXCollections.observableArrayList(
-                                TaskStatus.values()
-                        )
-                );
-
-
-        // Default values
-        if (editing) {
-
-            titleField.setText(
-                    existingTask.getTitle()
-            );
-
-            datePicker.setValue(
-                    existingTask.getTaskDate()
-            );
-
-            priorityBox.setValue(
-                    existingTask.getPriority()
-            );
-
-            statusBox.setValue(
-                    existingTask.getStatus()
-            );
-
-
-            Integer subjectId =
-                    existingTask.getSubjectId();
-
-            if (subjectId != null) {
-
-                for (Subject subject : subjects) {
-
-                    if (subject.getId() == subjectId) {
-
-                        subjectBox.setValue(subject);
-
-                        break;
-                    }
-                }
-            }
-
-        } else {
-
-            datePicker.setValue(LocalDate.now());
-
-            priorityBox.setValue(TaskPriority.MEDIUM);
-
-            statusBox.setValue(TaskStatus.PENDING);
-        }
-
-
-        // Validation message
-        Label validationLabel = new Label();
-
-        validationLabel.getStyleClass().add(
-                "validation-message"
-        );
-
-
-        // Form layout
-        GridPane grid = new GridPane();
-
-        grid.setHgap(12);
-
-        grid.setVgap(12);
-
-        grid.setPadding(new Insets(15));
-
-
-        grid.add(new Label("Task Name:"), 0, 0);
-
-        grid.add(titleField, 1, 0);
-
-        grid.add(new Label("Subject:"), 0, 1);
-
-        grid.add(subjectBox, 1, 1);
-
-        grid.add(new Label("Date:"), 0, 2);
-
-        grid.add(datePicker, 1, 2);
-
-        grid.add(new Label("Priority:"), 0, 3);
-
-        grid.add(priorityBox, 1, 3);
-
-        grid.add(new Label("Status:"), 0, 4);
-
-        grid.add(statusBox, 1, 4);
-
-        grid.add(validationLabel, 0, 5, 2, 1);
-
-
-        GridPane.setHgrow(
-                titleField,
-                Priority.ALWAYS
-        );
-
-
-        dialog.getDialogPane().setContent(grid);
-
-        dialog.getDialogPane().setPrefWidth(420);
-
-
-        // Get Save button
-        Button saveButton = (Button) dialog.getDialogPane()
-                .lookupButton(saveButtonType);
-
-
-        // Validate form
-        Runnable validateForm = () -> {
-
-            String error = null;
-
-            String title = titleField.getText();
-
-            if (title == null || title.isBlank()) {
-
-                error = "Task name cannot be empty.";
-
-            } else if (datePicker.getValue() == null) {
-
-                error = "Please select a date.";
-
-            } else if (priorityBox.getValue() == null) {
-
-                error = "Please select a priority.";
-
-            } else if (statusBox.getValue() == null) {
-
-                error = "Please select a status.";
-            }
-
-
-            boolean valid = error == null;
-
-            validationLabel.setText(
-                    valid ? " " : error
-            );
-
-            saveButton.setDisable(!valid);
-        };
-
-
-        // Listen for input changes
-        titleField.textProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        validateForm.run()
-        );
-
-        datePicker.valueProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        validateForm.run()
-        );
-
-        priorityBox.valueProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        validateForm.run()
-        );
-
-        statusBox.valueProperty().addListener(
-                (observable, oldValue, newValue) ->
-                        validateForm.run()
-        );
-
-
-        validateForm.run();
-
-
-        dialog.setResultConverter(button -> button);
-
-
-        Optional<ButtonType> result =
-                dialog.showAndWait();
-
-
-        if (result.isEmpty()
-                || result.get() != saveButtonType) {
-
-            return;
-        }
-
-
-        // Get form values
-        String title = titleField.getText().trim();
-
-        Subject selectedSubject =
-                subjectBox.getValue();
-
-        Integer subjectId =
-                selectedSubject == null
-                        ? null
-                        : selectedSubject.getId();
-
-
-        try {
-
-            if (!editing) {
-
-                Task newTask = new Task(
-                        title,
-                        subjectId,
-                        datePicker.getValue(),
-                        priorityBox.getValue()
-                );
-
-                newTask.setStatus(
-                        statusBox.getValue()
-                );
-
-                taskService.createTask(newTask);
-
-            } else {
-
-                existingTask.setTitle(title);
-
-                existingTask.setSubjectId(subjectId);
-
-                existingTask.setTaskDate(
-                        datePicker.getValue()
-                );
-
-                existingTask.setPriority(
-                        priorityBox.getValue()
-                );
-
-                existingTask.setStatus(
-                        statusBox.getValue()
-                );
-
-
-                boolean updated =
-                        taskService.updateTask(existingTask);
-
-                if (!updated) {
-
-                    showError(
-                            "Update Failed",
-                            "The task could not be updated."
-                    );
-
-                    refreshTasks();
-
-                    return;
-                }
-            }
-
-
-            if (refreshTasks()) {
-
-                messageLabel.setText(
-                        editing
-                                ? "Task updated successfully."
-                                : "Task added successfully."
-                );
-            }
-
-
-        } catch (IllegalArgumentException e) {
-
-            showError(
-                    "Invalid Task",
-                    e.getMessage()
-            );
-
-            refreshTasks();
-
-        } catch (SQLException e) {
-
-            showDatabaseError("save task", e);
-
-            refreshTasks();
-        }
-    }
-
-
-    // Edit selected task
-    private void editSelectedTask() {
-
-        Task selected =
-                taskTable.getSelectionModel()
-                        .getSelectedItem();
-
-        if (selected == null) {
-
-            showError(
-                    "No Selection",
-                    "Please select a task first."
-            );
-
-            return;
-        }
-
-        showTaskDialog(selected);
-    }
-
-
-    // Delete selected task
-    private void deleteSelectedTask() {
-
-        Task selected =
-                taskTable.getSelectionModel()
-                        .getSelectedItem();
-
-        if (selected == null) {
-
-            return;
-        }
-
-
-        Alert confirmation =
-                new Alert(Alert.AlertType.CONFIRMATION);
-
-        confirmation.setTitle("Delete Task");
-
-        confirmation.setHeaderText(
-                "Are you sure you want to delete this task?"
-        );
-
-        confirmation.setContentText(
-                selected.getTitle()
-        );
-
-
-        Optional<ButtonType> result =
-                confirmation.showAndWait();
-
-
-        if (result.isPresent()
-                && result.get() == ButtonType.OK) {
-
-            try {
-
-                boolean deleted =
-                        taskService.deleteTask(
-                                selected.getId()
-                        );
-
-                if (deleted) {
-
-                    if (refreshTasks()) {
-
-                        messageLabel.setText(
-                                "Task deleted successfully."
-                        );
-                    }
-
-                } else {
-
-                    showError(
-                            "Delete Failed",
-                            "The task could not be found."
-                    );
-
-                    refreshTasks();
-                }
-
-            } catch (SQLException e) {
-
-                showDatabaseError("delete task", e);
-            }
-        }
-    }
-
-
-    // Change task status
-    private void changeTaskStatus() {
-
-        Task selected =
-                taskTable.getSelectionModel()
-                        .getSelectedItem();
-
-        if (selected == null) {
-
-            return;
-        }
-
-
-        TaskStatus newStatus =
-                selected.getStatus() == TaskStatus.COMPLETED
-                        ? TaskStatus.PENDING
-                        : TaskStatus.COMPLETED;
-
-
-        selected.setStatus(newStatus);
-
-
-        try {
-
-            boolean updated =
-                    taskService.updateTask(selected);
-
-            if (updated) {
-
-                if (refreshTasks()) {
-
-                    messageLabel.setText(
-                            "Task status updated."
-                    );
-                }
-
-            } else {
-
-                showError(
-                        "Update Failed",
-                        "The task could not be updated."
-                );
-
-                refreshTasks();
-            }
-
-        } catch (SQLException e) {
-
-            showDatabaseError("update task status", e);
-
-            refreshTasks();
-        }
-    }
-
-
-    // Show database error
-    private void showDatabaseError(
-            String action,
-            SQLException exception) {
-
-        exception.printStackTrace();
-
-        showError(
-                "Database Error",
-                "Unable to " + action
-                        + ". Please check the database and try again."
-        );
-    }
-
-
-    // Show error dialog
-    private void showError(
-            String title,
-            String message) {
-
-        Alert alert =
-                new Alert(Alert.AlertType.ERROR);
-
-        alert.setTitle(title);
+        alert.setTitle("Study Timer");
 
         alert.setHeaderText(null);
 
@@ -858,5 +542,11 @@ public class TaskController {
         );
 
         alert.showAndWait();
+    }
+
+    @FunctionalInterface
+    private interface TimerAction {
+
+        void run() throws SQLException;
     }
 }

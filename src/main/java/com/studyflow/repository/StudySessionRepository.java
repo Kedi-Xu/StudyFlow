@@ -27,19 +27,24 @@ public class StudySessionRepository {
             throws SQLException {
 
         String sql = """
-                INSERT INTO study_sessions
-                (
-                    subject_id,
-                    task_id,
-                    content,
-                    start_time,
-                    last_resumed_at,
-                    end_time,
-                    accumulated_seconds,
-                    status
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """;
+        INSERT INTO study_sessions (
+            subject_id,
+            task_id,
+            content,
+            start_time,
+            last_resumed_at,
+            end_time,
+            accumulated_seconds,
+            status
+        )
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?
+        WHERE ? = 'COMPLETED'
+        OR NOT EXISTS (
+            SELECT 1
+            FROM study_sessions
+            WHERE status IN ('RUNNING', 'PAUSED')
+        )
+        """;
 
 
         try (
@@ -110,7 +115,17 @@ public class StudySessionRepository {
             );
 
 
-            statement.executeUpdate();
+            statement.setString(
+                    9,
+                    session.getStatus().name()
+            );
+
+            if (statement.executeUpdate() != 1) {
+
+                throw new SQLException(
+                        "An unfinished study session already exists."
+                );
+            }
 
 
             try (
@@ -211,24 +226,17 @@ public class StudySessionRepository {
     }
 
 
-    // Update an existing study session
     public boolean update(StudySession session)
             throws SQLException {
 
         String sql = """
-                UPDATE study_sessions
-                SET
-                    subject_id = ?,
-                    task_id = ?,
-                    content = ?,
-                    start_time = ?,
-                    last_resumed_at = ?,
-                    end_time = ?,
-                    accumulated_seconds = ?,
-                    status = ?
-                WHERE id = ?
-                """;
-
+            UPDATE study_sessions
+            SET last_resumed_at = ?,
+                end_time = ?,
+                accumulated_seconds = ?,
+                status = ?
+            WHERE id = ?
+            """;
 
         try (
                 Connection connection =
@@ -238,68 +246,32 @@ public class StudySessionRepository {
                         connection.prepareStatement(sql)
         ) {
 
-            statement.setInt(
-                    1,
-                    session.getSubjectId()
-            );
-
-
-            if (session.getTaskId() == null) {
-
-                statement.setNull(2, Types.INTEGER);
-
-            } else {
-
-                statement.setInt(
-                        2,
-                        session.getTaskId()
-                );
-            }
-
-
-            statement.setString(
-                    3,
-                    session.getContent()
-            );
-
-
-            statement.setString(
-                    4,
-                    session.getStartTime().toString()
-            );
-
-
             setNullableDateTime(
                     statement,
-                    5,
+                    1,
                     session.getLastResumedAt()
             );
 
-
             setNullableDateTime(
                     statement,
-                    6,
+                    2,
                     session.getEndTime()
             );
 
-
             statement.setLong(
-                    7,
+                    3,
                     session.getAccumulatedSeconds()
             );
 
-
             statement.setString(
-                    8,
+                    4,
                     session.getStatus().name()
             );
 
-
             statement.setInt(
-                    9,
+                    5,
                     session.getId()
             );
-
 
             return statement.executeUpdate() > 0;
         }

@@ -16,12 +16,17 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import com.studyflow.service.DashboardService;
+
+import java.time.LocalDate;
+import java.sql.SQLException;
 
 public class MainView {
 
     private final TaskController taskController;
     private final TimerController timerController;
     private final HistoryController historyController;
+    private final DashboardService dashboardService;
 
     private BorderPane root;
 
@@ -220,7 +225,26 @@ public class MainView {
     }
 
     // Create Dashboard
-    private GridPane createDashboardContent() {
+    private Node createDashboardContent() {
+
+        DashboardService.DashboardStats stats;
+
+        try {
+
+            stats = dashboardService.getStats(
+                    LocalDate.now()
+            );
+
+        } catch (SQLException e) {
+
+            Label error = new Label(
+                    "Unable to load dashboard data."
+            );
+
+            error.getStyleClass().add("task-message");
+
+            return error;
+        }
 
         GridPane grid = new GridPane();
 
@@ -246,10 +270,24 @@ public class MainView {
                 column2
         );
 
+        long seconds = stats.todaySeconds();
+
+        String studyTime = String.format(
+                "%dh %02dm %02ds",
+                seconds / 3600,
+                seconds % 3600 / 60,
+                seconds % 60
+        );
+
+        String taskProgress =
+                stats.completedTasks()
+                        + " / "
+                        + stats.totalTasks();
+
         grid.add(
                 createStatCard(
                         "Total Subjects",
-                        "—",
+                        String.valueOf(stats.subjectCount()),
                         "Learning categories"
                 ),
                 0, 0
@@ -258,8 +296,8 @@ public class MainView {
         grid.add(
                 createStatCard(
                         "Today's Study Time",
-                        "—",
-                        "Total time today"
+                        studyTime,
+                        "Completed study sessions"
                 ),
                 1, 0
         );
@@ -267,8 +305,8 @@ public class MainView {
         grid.add(
                 createStatCard(
                         "Task Completion",
-                        "—",
-                        "Today's task progress"
+                        taskProgress,
+                        "Today's completed tasks"
                 ),
                 0, 1
         );
@@ -276,7 +314,7 @@ public class MainView {
         grid.add(
                 createStatCard(
                         "Study Streak",
-                        "—",
+                        stats.streakDays() + " days",
                         "Consecutive study days"
                 ),
                 1, 1

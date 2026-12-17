@@ -142,22 +142,41 @@ class StudySessionRepositoryTest {
 
     // Test 2: Find all sessions
     @Test
-    void findAll_shouldReturnAllSessions()
-            throws Exception {
+    void findAll_shouldReturnAllSessions() throws Exception {
+
+        StudySession first = createSession();
+
+        repository.create(first);
+
+        first.setStatus(StudySessionStatus.COMPLETED);
+
+        first.setEndTime(LocalDateTime.now());
+
+        assertTrue(repository.update(first));
 
         repository.create(createSession());
-
-        repository.create(createSession());
-
 
         List<StudySession> sessions =
                 repository.findAll();
 
-
         assertEquals(2, sessions.size());
     }
 
+    @Test
+    void create_shouldRejectSecondActiveSession() throws Exception {
 
+        repository.create(createSession());
+
+        assertThrows(
+                java.sql.SQLException.class,
+                () -> repository.create(createSession())
+        );
+
+        assertEquals(
+                1,
+                repository.findAll().size()
+        );
+    }
     // Test 3: Find nonexistent session
     @Test
     void findById_shouldReturnEmptyWhenMissing()
