@@ -20,6 +20,7 @@ import com.studyflow.service.DashboardService;
 
 import java.time.LocalDate;
 import java.sql.SQLException;
+import com.studyflow.controller.ReportController;
 
 public class MainView {
 
@@ -27,6 +28,7 @@ public class MainView {
     private final TimerController timerController;
     private final HistoryController historyController;
     private final DashboardService dashboardService;
+    private final ReportController reportController;
 
     private BorderPane root;
 
@@ -39,11 +41,15 @@ public class MainView {
     public MainView(
             TaskController taskController,
             TimerController timerController,
-            HistoryController historyController) {
+            HistoryController historyController,
+            DashboardService dashboardService,
+            ReportController reportController) {
 
         this.taskController = taskController;
         this.timerController = timerController;
         this.historyController = historyController;
+        this.dashboardService = dashboardService;
+        this.reportController = reportController;
     }
 
     public BorderPane create() {
@@ -155,7 +161,6 @@ public class MainView {
         return button;
     }
 
-    // Navigate to selected page
     private void navigate(
             String title,
             String subtitle,
@@ -178,6 +183,10 @@ public class MainView {
         } else if (selectedButton == historyButton) {
 
             pageContent = historyController.createView();
+
+        } else if (selectedButton == reportsButton) {
+
+            pageContent = reportController.createView();
         }
 
         showPage(title, subtitle, pageContent);

@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
+
 public class Main extends Application {
 
     private FileChannel instanceChannel;
@@ -91,6 +92,12 @@ public class Main extends Application {
                         historyService
                 );
 
+        ReportService reportService =
+                new ReportService(
+                        historyService,
+                        subjectService
+                );
+
         // Restore unfinished session
         timerService.recoverUnfinished();
 
@@ -114,11 +121,15 @@ public class Main extends Application {
                         taskService
                 );
 
+        ReportController reportController =
+                new ReportController(reportService);
+
         MainView mainView = new MainView(
                 taskController,
                 timerController,
                 historyController,
-                dashboardService
+                dashboardService,
+                reportController
         );
 
         Scene scene = new Scene(
