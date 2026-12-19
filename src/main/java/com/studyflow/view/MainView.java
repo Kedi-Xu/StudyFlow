@@ -22,6 +22,11 @@ import java.time.LocalDate;
 import java.sql.SQLException;
 import com.studyflow.controller.ReportController;
 
+import com.studyflow.util.I18n;
+import javafx.scene.control.ComboBox;
+
+import static com.studyflow.util.I18n.tr;
+
 public class MainView {
 
     private final TaskController taskController;
@@ -80,7 +85,7 @@ public class MainView {
 
         brand.getStyleClass().add("brand");
 
-        Label section = new Label("WORKSPACE");
+        Label section = new Label(tr("WORKSPACE"));
 
         section.getStyleClass().add("sidebar-section");
 
@@ -150,7 +155,7 @@ public class MainView {
     // Create navigation button
     private Button createNavButton(String text) {
 
-        Button button = new Button(text);
+        Button button = new Button(tr(text));
 
         button.getStyleClass().add("nav-button");
 
@@ -204,11 +209,11 @@ public class MainView {
 
         content.getStyleClass().add("content-area");
 
-        Label pageTitle = new Label(title);
+        Label pageTitle = new Label(tr(title);
 
         pageTitle.getStyleClass().add("page-title");
 
-        Label pageSubtitle = new Label(subtitle);
+        Label pageSubtitle = new Label(tr(subtitle));
 
         pageSubtitle.getStyleClass().add("page-subtitle");
 
